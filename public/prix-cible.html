@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prix d’achat cible · Patrimoine AI</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f2f6f7;color:#10243a;font:16px/1.5 Inter,system-ui,sans-serif}main{max-width:780px;margin:auto;padding:24px}h1{font-size:clamp(32px,6vw,48px);line-height:1.1}form,section{background:white;border:1px solid #d5e0e4;border-radius:16px;padding:20px;margin:16px 0}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:16px}label{font-weight:600}input{display:block;width:100%;margin-top:5px;padding:10px;font:inherit;border:1px solid #9aadb4;border-radius:7px}output{color:#006958}strong{font-size:26px}a{color:#006958}p{margin:8px 0}</style></head>
+<body><main><a href="/mobile/">Revenir à Patrimoine AI</a><h1>Quel prix proposer ?</h1><p>Calculez le prix d’achat maximal compatible avec votre objectif de rendement net d’exploitation, avant financement et impôt.</p><form id="inputs"></form><section aria-live="polite"><h2>Prix d’achat cible</h2><output id="result">Renseignez les hypothèses.</output></section><details><summary>Comment le prix est calculé</summary><p>Le revenu annuel est le loyer mensuel hors charges multiplié par douze, corrigé de la vacance, puis diminué des charges annuelles du propriétaire. Le coût total admissible est ce revenu divisé par le rendement cible. Les coûts fixes sont déduits, puis le solde est divisé par un plus le taux de frais d’acquisition. Le résultat est un plafond selon vos hypothèses. Le scénario dégradé applique une baisse de loyer de 10 %.</p></details></main>
+<script>
+const fields = [
+ ['asking','Prix affiché (€)',1], ['rent','Loyer mensuel hors charges (€)',1],
+ ['vacancy','Vacance locative (%)',0,100], ['expenses','Charges annuelles propriétaire, taxe foncière incluse (€)',0],
+ ['fixed','Travaux, mobilier et autres frais fixes (€)',0], ['fees','Frais d’acquisition (% du prix)',0,100],
+ ['yieldTarget','Rendement net visé (%)',0.01,100]
+];
+const form=document.querySelector('form');
+for(const [id,title,min,max] of fields){
+ const label=document.createElement('label');
+ label.textContent=title;
+ const input=document.createElement('input');
+ Object.assign(input,{name:id,type:'number',step:'any',min,required:true});
+ if(max!==undefined) input.max=max;
+ label.append(input); form.append(label);
+}
+function ceiling(rent,vacancy,expenses,fixed,fees,yieldTarget){
+ const net=12*rent*(1-vacancy/100)-expenses;
+ return (net/(yieldTarget/100)-fixed)/(1+fees/100);
+}
+const euros=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+function calculate(){
+ const output=document.querySelector('#result');
+ if(!form.checkValidity()){output.textContent='Complétez chaque hypothèse avec une valeur valide. Saisissez zéro pour un coût nul.';return;}
+ const [asking,rent,vacancy,expenses,fixed,fees,target]=fields.map(([id])=>form.elements[id].valueAsNumber);
+ const price=ceiling(rent,vacancy,expenses,fixed,fees,target);
+ const stressed=ceiling(rent*.9,vacancy,expenses,fixed,fees,target);
+ if(!Number.isFinite(price)||!Number.isFinite(stressed)){output.textContent='Vérifiez les montants saisis.';return;}
+ if(price<=0){output.textContent='Aucun prix d’achat positif ne permet d’atteindre cet objectif avec ces hypothèses.';return;}
+ const cap=Math.floor(price);
+ const difference=asking-cap;
+ output.innerHTML='<strong>'+euros.format(cap)+'</strong><p>'+(difference>0?'Baisse nécessaire sur le prix affiché : '+euros.format(difference):'Le prix affiché respecte le rendement visé.')+'</p><p>Loyer en baisse de 10 % : '+(stressed>0?'plafond de '+euros.format(Math.floor(stressed)):'objectif inaccessible à un prix positif')+'.</p>';
+}
+form.addEventListener('input',calculate);
+form.addEventListener('submit',event=>event.preventDefault());
+</script></body></html>
